@@ -38,7 +38,8 @@ app.get("/", (req, res) => {
 
 // mis rutas
 app.use("/api/login", require("./routes/auth"));
-
+app.use("/api/usuarios", require("./routes/usuarios"));
+app.use("/api/mensajes", require("./routes/mensajes"));
 // Start the server
 server.listen(PORT, (error) => {
   if (error) throw new Error(error);

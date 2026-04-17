@@ -1,48 +1,37 @@
 const { io } = require("../index");
-
-const Band = require("../models/band");
-const Bands = require("../models/bands");
-
-const bands = new Bands();
-
-bands.addBand(new Band("Breaking Benjamin"));
-bands.addBand(new Band("Bon Jovi"));
-bands.addBand(new Band("Metallica"));
-bands.addBand(new Band("Heroes del Silencio"));
-
+const { comprobarJWT } = require("../helpers/jw");
+const {
+  usuarioConectado,
+  usuarioDesconectado,
+  grabarMensaje,
+} = require("../controllers/socket");
 // mensaje de sockets
 io.on("connection", (client) => {
-  console.log("Cliente conectado");
-  client.emit("active-bands", bands.getBands());
+  const [validdo, uid] = comprobarJWT(client.handshake.headers["x-token"]);
+
+  if (!validdo) {
+    return client.disconnect();
+  }
+  usuarioConectado(uid);
+ 
+  // ingresar al usuario a una sala en particular
+  // sala global, client.id, uid
+  client.join(uid);
+
+  client.to(uid).emit("mensaje", {
+    msg: "Bienvenido al servidor",
+  });
+  
   client.on("disconnect", () => {
-    console.log("Cliente desconectado");
+    usuarioDesconectado(uid);
   });
 
-  client.on("mensaje", (payload) => {
+
+  client.on("mensaje-personal",async (payload) => {
     console.log(payload);
-    io.emit("mensaje", payload);
+    await grabarMensaje(payload);
+    io.to(payload.para).emit("mensaje-personal", payload);
   });
 
-  client.on("emitir-mensaje", (payload) => {
-    /*   io.emit('nuevo-mensaje', payload); */
-    client.broadcast.emit("nuevo-mensaje", payload);
-  });
-
-   client.on("vote-band", (payload) => {
-    bands.voteBand(payload.id);
-
-    io.emit("active-bands", bands.getBands());
-  });
-
-  client.on("add-band", (payload) => {
-    const newBand = new Band(payload.name);
-    bands.addBand(newBand);
-    io.emit("active-bands", bands.getBands());
-  });
-
-  client.on("delete-band", (payload) => {
-    bands.deleteBand(payload.id);
-    io.emit("active-bands", bands.getBands());
-  });
-
+ 
 });
